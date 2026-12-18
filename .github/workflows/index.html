@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>คำนวณผลการเรียน (GPA Calculator)</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px 16px;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.5rem;
+    }
+
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .summary-box {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+
+    .summary-item .label {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .summary-item .value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 2px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      gap: 10px;
+      margin-bottom: 10px;
+      align-items: center;
+    }
+
+    input, select, button {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+    }
+
+    input:focus, select:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--primary);
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      border: none;
+      transition: background 0.15s ease;
+    }
+
+    .btn-add {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-add:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-clear {
+      background: #e2e8f0;
+      color: var(--text);
+    }
+
+    .btn-clear:hover {
+      background: #cbd5e1;
+    }
+
+    .btn-delete {
+      background: #fee2e2;
+      color: var(--danger);
+      padding: 10px;
+    }
+
+    .btn-delete:hover {
+      background: #fecaca;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 600px) {
+      .row {
+        grid-template-columns: 1fr 1fr;
+      }
+      .row input[type="text"] {
+        grid-column: 1 / -1;
+      }
+      .summary-box {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>คำนวณผลการเรียน (GPA)</h1>
+    <p class="subtitle">กรอกชื่อวิชา หน่วยกิต และเกรด ระบบจะคำนวณเกรดเฉลี่ยให้อัตโนมัติ</p>
+
+    <div class="summary-box">
+      <div class="summary-item">
+        <div class="label">เกรดเฉลี่ยรวม (GPA)</div>
+        <div class="value" id="gpaResult">0.00</div>
+      </div>
+      <div class="summary-item">
+        <div class="label">หน่วยกิตรวมทั้งหมด</div>
+        <div class="value" id="totalCredits">0.0</div>
+      </div>
+    </div>
+
+    <div id="courseList"></div>
+
+    <div class="actions">
+      <button type="button" class="btn-add" onclick="addCourse()">+ เพิ่มรายวิชา</button>
+      <button type="button" class="btn-clear" onclick="resetCourses()">ล้างข้อมูลทั้งหมด</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "gpa_courses_v1";
+
+    const defaultCourses = [
+      { name: "วิชาที่ 1", credit: 3, grade: 4 },
+      { name: "วิชาที่ 2", credit: 3, grade: 3.5 },
+      { name: "วิชาที่ 3", credit: 1.5, grade: 4 }
+    ];
+
+    function loadCourses() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (!saved) return [...defaultCourses];
+      try {
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) && parsed.length ? parsed : [...defaultCourses];
+      } catch {
+        return [...defaultCourses];
+      }
+    }
+
+    let courses = loadCourses();
+
+    function saveAndRender() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(courses));
+      render();
+      calculateGPA();
+    }
+
+    function addCourse() {
+      courses.push({ name: "", credit: 3, grade: 4 });
+      saveAndRender();
+    }
+
+    function removeCourse(index) {
+      courses.splice(index, 1);
+      saveAndRender();
+    }
+
+    function updateCourse(index, field, value) {
+      if (field === "name") {
+        courses[index].name = value;
+      } else if (field === "credit") {
+        courses[index].credit = parseFloat(value) || 0;
+      } else if (field === "grade") {
+        courses[index].grade = parseFloat(value);
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(courses));
+      calculateGPA();
+    }
+
+    function resetCourses() {
+      courses = [{ name: "", credit: 3, grade: 4 }];
+      saveAndRender();
+    }
+
+    function calculateGPA() {
+      let totalPoints = 0;
+      let totalCredits = 0;
+
+      for (const c of courses) {
+        const credit = Number(c.credit) || 0;
+        const grade = Number(c.grade);
+        if (credit > 0 && !Number.isNaN(grade)) {
+          totalPoints += credit * grade;
+          totalCredits += credit;
+        }
+      }
+
+      const gpa = totalCredits > 0 ? (totalPoints / totalCredits).toFixed(2) : "0.00";
+      document.getElementById("gpaResult").textContent = gpa;
+      document.getElementById("totalCredits").textContent = totalCredits.toFixed(1);
+    }
+
+    function render() {
+      const list = document.getElementById("courseList");
+      list.innerHTML = "";
+
+      courses.forEach((course, index) => {
+        const row = document.createElement("div");
+        row.className = "row";
+
+        const gradeOptions = [
+          { label: "A (4.0)", value: 4.0 },
+          { label: "B+ (3.5)", value: 3.5 },
+          { label: "B (3.0)", value: 3.0 },
+          { label: "C+ (2.5)", value: 2.5 },
+          { label: "C (2.0)", value: 2.0 },
+          { label: "D+ (1.5)", value: 1.5 },
+          { label: "D (1.0)", value: 1.0 },
+          { label: "F (0.0)", value: 0.0 }
+        ];
+
+        const selectHtml = gradeOptions
+          .map(
+            (opt) =>
+              `<option value="${opt.value}" ${Number(course.grade) === opt.value ? "selected" : ""}>${opt.label}</option>`
+          )
+          .join("");
+
+        row.innerHTML = `
+          <input type="text" placeholder="ชื่อรายวิชา (เช่น คณิตศาสตร์)" value="${course.name.replace(/"/g, """)}"
+            oninput="updateCourse(${index}, 'name', this.value)" />
+          <input type="number" step="0.5" min="0" max="20" placeholder="หน่วยกิต" value="${course.credit}"
+            oninput="updateCourse(${index}, 'credit', this.value)" />
+          <select onchange="updateCourse(${index}, 'grade', this.value)">
+            ${selectHtml}
+          </select>
+          <button type="button" class="btn-delete" title="ลบรายวิชา" onclick="removeCourse(${index})">ลบ</button>
+        `;
+
+        list.appendChild(row);
+      });
+    }
+
+    render();
+    calculateGPA();
+  </script>
+</body>
+</html>
